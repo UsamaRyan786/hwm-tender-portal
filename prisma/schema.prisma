@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("BID_TEAM")
+  department   String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignments TenderAssignment[]
+  notes       TenderNote[]
+}
+
+model Tender {
+  id             String   @id @default(cuid())
+  tenderNo       String   @unique
+  title          String
+  description    String?
+  organization   String?
+  department     String?
+  city           String?
+  country        String?  @default("Pakistan")
+  sector         String?
+  category       String?
+  tenderType     String?
+  statusPpraf    String?
+  advertisedAt   String?
+  closingAt      String?
+  closingDate    DateTime?
+  sourceUrl      String
+  invoiceUrl     String?
+  matchedKeyword String?
+  relevanceScore Int      @default(0)
+  pipelineStatus String   @default("NEW")
+  syncedAt       DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  assignments TenderAssignment[]
+  notes       TenderNote[]
+}
+
+model TenderAssignment {
+  id         String   @id @default(cuid())
+  tenderId   String
+  userId     String
+  roleHint   String?
+  assignedAt DateTime @default(now())
+
+  tender Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderId, userId])
+}
+
+model TenderNote {
+  id        String   @id @default(cuid())
+  tenderId  String
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  tender Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SyncLog {
+  id           String   @id @default(cuid())
+  startedAt    DateTime @default(now())
+  finishedAt   DateTime?
+  keywords     String
+  fetchedCount Int      @default(0)
+  upserted     Int      @default(0)
+  success      Boolean  @default(false)
+  message      String?
+}

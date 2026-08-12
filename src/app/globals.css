@@ -1,26 +1,171 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Hygienic Waste Management brand (from hygienicwastemanagement.com) */
+  --theme-color: #3a9e1e;
+  --theme-dark: #003121;
+  --theme-deeper: #022d1f;
+  --secondary-color: #0e1d40;
+  --text-color: #101a30;
+  --mint-soft: #ecfef4;
+  --surface: #f4fbf6;
+  --border: #d7ebd9;
+  --background: #f7fcf8;
+  --foreground: #101a30;
+  --accent: #ffa500;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand: var(--theme-color);
+  --color-brand-dark: var(--theme-dark);
+  --color-navy: var(--secondary-color);
+  --color-mint: var(--mint-soft);
+  --color-surface: var(--surface);
+  --color-line: var(--border);
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
 }
 
 body {
-  background: var(--background);
+  margin: 0;
+  min-height: 100vh;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #d9f7e4 0%, transparent 55%),
+    radial-gradient(900px 400px at 100% 0%, #e8f0ff 0%, transparent 45%),
+    linear-gradient(180deg, #f7fcf8 0%, #eef8f1 100%);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.hwm-card {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(2, 45, 31, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.hwm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.65rem 1.1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: 0.2s ease;
+  border: none;
+  cursor: pointer;
+}
+
+.hwm-btn-primary {
+  background: linear-gradient(135deg, #3a9e1e, #2f8518);
+  color: white;
+}
+
+.hwm-btn-primary:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.hwm-btn-secondary {
+  background: var(--secondary-color);
+  color: white;
+}
+
+.hwm-btn-ghost {
+  background: white;
+  color: var(--theme-dark);
+  border: 1px solid var(--border);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.badge-green {
+  background: #e5f8e0;
+  color: #216812;
+}
+
+.badge-navy {
+  background: #e7ebf5;
+  color: #0e1d40;
+}
+
+.badge-amber {
+  background: #fff3d9;
+  color: #8a5a00;
+}
+
+.badge-slate {
+  background: #eef2f4;
+  color: #364152;
+}
+
+.input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  background: white;
+  color: var(--text-color);
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--theme-color);
+  box-shadow: 0 0 0 3px rgba(58, 158, 30, 0.15);
+}
+
+.table-wrap {
+  overflow: auto;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 840px;
+}
+
+table.data th,
+table.data td {
+  padding: 0.85rem 0.9rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+table.data th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5b6b7c;
+  background: #f3faf5;
+}
+
+table.data tr:hover td {
+  background: #f8fdf9;
 }

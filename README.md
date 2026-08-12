@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hygienic Waste Management — Tender Portal
 
-## Getting Started
+Internal role-based portal for [Hygienic Waste Management](https://www.hygienicwastemanagement.com/) that syncs **waste-management–related tenders** from [PPRA EPMS Active Tenders](https://epms.ppra.gov.pk/public/tenders/active-tenders).
 
-First, run the development server:
+## Brand colors (from company site)
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| Theme green | `#3A9E1E` | Primary actions, active nav |
+| Dark green | `#003121` / `#022D1F` | Sidebar / hero |
+| Navy | `#0E1D40` | Titles, secondary buttons |
+| Mint | `#ECFEF4` | Soft surfaces |
+| Text | `#101A30` | Body copy |
+
+Fonts: **Fraunces** (display) + **Poppins** (UI) — matching the public site stack.
+
+## Portals / roles
+
+| Role | Portal focus |
+| --- | --- |
+| **ADMIN** | Full access, user management, sync, all pipelines |
+| **MARKETING** | Hot leads, keyword sync, opportunity qualification |
+| **OPERATIONS** | Cleaning/waste delivery view, won work |
+| **FINANCE** | Bid fee / security review desk |
+| **BID_TEAM** | Proposal pipeline and assignments |
+
+## Quick start
 
 ```bash
+cd hwm-tender-portal
+npm install
+npx prisma migrate dev
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Demo logins
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@hygienicwastemanagement.com` | `admin123` |
+| Marketing | `marketing@hygienicwastemanagement.com` | `market123` |
+| Operations | `ops@hygienicwastemanagement.com` | `ops12345` |
+| Finance | `finance@hygienicwastemanagement.com` | `finance123` |
+| Bid Team | `bids@hygienicwastemanagement.com` | `bids1234` |
 
-## Learn More
+## PPRA sync
 
-To learn more about Next.js, take a look at the following resources:
+From Dashboard / Tenders / Marketing, click **Sync Waste Tenders**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The sync queries PPRA with keywords such as:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`waste`, `solid waste`, `cleaning`, `disposal`, `recycling`, `sewerage`, `hygienic`, `sanitary`, `janitorial`, `housekeeping`, and related terms.
 
-## Deploy on Vercel
+Results are de-duplicated by tender number, scored for relevance, and stored locally for filtering, assignment, notes, and pipeline tracking.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+> Sync depends on PPRA EPMS being reachable from your network. Be respectful of their servers — the portal spaces keyword requests.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Stack
+
+- Next.js (App Router) + TypeScript + Tailwind CSS
+- NextAuth (credentials) + Prisma + SQLite
+- Cheerio HTML parser for PPRA listings
