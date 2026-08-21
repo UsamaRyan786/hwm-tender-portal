@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
-import { prisma } from "./prisma";
+import { connectDB } from "./db";
+import { Tender, SyncLog } from "@/models";
 
 const PPRA_BASE = "https://epms.ppra.gov.pk";
 const ACTIVE_TENDERS_URL = `${PPRA_BASE}/public/tenders/active-tenders`;
@@ -191,11 +192,10 @@ export async function fetchTendersForKeyword(
 }
 
 export async function syncWasteTenders(keywords: string[] = WASTE_KEYWORDS) {
-  const log = await prisma.syncLog.create({
-    data: {
-      keywords: keywords.join(", "),
-      success: false,
-    },
+  await connectDB();
+  const log = await SyncLog.create({
+    keywords: keywords.join(", "),
+    success: false,
   });
 
   try {
@@ -211,62 +211,210 @@ export async function syncWasteTenders(keywords: string[] = WASTE_KEYWORDS) {
           existing.matchedKeyword = `${existing.matchedKeyword}, ${keyword}`;
         }
       }
-      // Be polite to PPRA between keyword requests
       await new Promise((r) => setTimeout(r, 400));
     }
 
     let upserted = 0;
     for (const t of byNo.values()) {
-      await prisma.tender.upsert({
-        where: { tenderNo: t.tenderNo },
-        create: {
-          ...t,
-          syncedAt: new Date(),
+      await Tender.findOneAndUpdate(
+        { tenderNo: t.tenderNo },
+        {
+          $set: {
+            title: t.title,
+            description: t.description,
+            organization: t.organization,
+            department: t.department,
+            city: t.city,
+            country: t.country,
+            category: t.category,
+            tenderType: t.tenderType,
+            statusPpraf: t.statusPpraf,
+            advertisedAt: t.advertisedAt,
+            closingAt: t.closingAt,
+            sourceUrl: t.sourceUrl,
+            invoiceUrl: t.invoiceUrl,
+            matchedKeyword: t.matchedKeyword,
+            relevanceScore: t.relevanceScore,
+            syncedAt: new Date(),
+          },
+          $setOnInsert: {
+            tenderNo: t.tenderNo,
+            pipelineStatus: "NEW",
+          },
         },
-        update: {
-          title: t.title,
-          description: t.description,
-          organization: t.organization,
-          department: t.department,
-          city: t.city,
-          country: t.country,
-          category: t.category,
-          tenderType: t.tenderType,
-          statusPpraf: t.statusPpraf,
-          advertisedAt: t.advertisedAt,
-          closingAt: t.closingAt,
-          sourceUrl: t.sourceUrl,
-          invoiceUrl: t.invoiceUrl,
-          matchedKeyword: t.matchedKeyword,
-          relevanceScore: t.relevanceScore,
-          syncedAt: new Date(),
-        },
-      });
+        { upsert: true, new: true },
+      );
       upserted += 1;
     }
 
-    await prisma.syncLog.update({
-      where: { id: log.id },
-      data: {
-        finishedAt: new Date(),
-        fetchedCount: byNo.size,
-        upserted,
-        success: true,
-        message: `Synced ${upserted} waste-related tenders from PPRA`,
-      },
+    await SyncLog.findByIdAndUpdate(log._id, {
+      finishedAt: new Date(),
+      fetchedCount: byNo.size,
+      upserted,
+      success: true,
+      message: `Synced ${upserted} waste-related tenders from PPRA`,
     });
 
-    return { fetchedCount: byNo.size, upserted, logId: log.id };
+    return { fetchedCount: byNo.size, upserted, logId: String(log._id) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Sync failed";
-    await prisma.syncLog.update({
-      where: { id: log.id },
-      data: {
-        finishedAt: new Date(),
-        success: false,
-        message,
-      },
+    await SyncLog.findByIdAndUpdate(log._id, {
+      finishedAt: new Date(),
+      success: false,
+      message,
     });
     throw error;
   }
+}
+
+export type TenderDetailPayload = {
+  fields: Record<string, string>;
+  description: string | null;
+  note: string | null;
+  documents: Array<{ label: string; url: string }>;
+  sections: Array<{ title: string; fields: Record<string, string> }>;
+};
+
+function sectionAfterHeading($: ReturnType<typeof cheerio.load>, heading: string) {
+  const h = $("h6,h5,h4,h3")
+    .filter((_, el) => clean($(el).text()).toLowerCase() === heading.toLowerCase())
+    .first();
+  if (!h.length) return null;
+  return clean(h.parent().find(".bg-light, .rounded").first().text()) || null;
+}
+
+export async function fetchTenderDetails(
+  tenderNoOrUrl: string,
+): Promise<TenderDetailPayload> {
+  const url = tenderNoOrUrl.startsWith("http")
+    ? tenderNoOrUrl
+    : `${PPRA_BASE}/public/tenders/tender-details/${tenderNoOrUrl}`;
+
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (compatible; HWM-TenderPortal/1.0; +https://www.hygienicwastemanagement.com/)",
+      Accept: "text/html",
+    },
+    next: { revalidate: 0 },
+  });
+  if (!res.ok) throw new Error(`Failed to load tender details (${res.status})`);
+
+  const html = await res.text();
+  const $ = cheerio.load(html);
+  const fields: Record<string, string> = {};
+
+  $(".detail-label").each((_, el) => {
+    const label = clean($(el).text()).replace(/:$/, "");
+    if (!label) return;
+    const sibling = $(el).siblings(".detail-value, .flex-grow-1").first();
+    const value = clean(sibling.text());
+    if (value) fields[label] = value;
+  });
+
+  const documents: Array<{ label: string; url: string }> = [];
+  $("a[href]").each((_, el) => {
+    const href = $(el).attr("href") || "";
+    const label = clean($(el).text()) || "Document";
+    if (
+      /invoice|document|download|attachment|\.pdf|file/i.test(href + label) &&
+      href &&
+      !href.startsWith("#")
+    ) {
+      documents.push({
+        label,
+        url: href.startsWith("http") ? href : `${PPRA_BASE}${href}`,
+      });
+    }
+  });
+
+  const sections: TenderDetailPayload["sections"] = [];
+  $(".detail-card, .card").each((_, el) => {
+    const title = clean(
+      $(el).find(".card-header, h3, h4, h5, h6").first().text(),
+    );
+    if (!title) return;
+    const sectionFields: Record<string, string> = {};
+    $(el)
+      .find(".detail-label")
+      .each((__, labelEl) => {
+        const label = clean($(labelEl).text()).replace(/:$/, "");
+        const value = clean(
+          $(labelEl).siblings(".detail-value, .flex-grow-1").first().text(),
+        );
+        if (label && value) sectionFields[label] = value;
+      });
+    if (Object.keys(sectionFields).length) {
+      sections.push({ title, fields: sectionFields });
+    }
+  });
+
+  return {
+    fields,
+    description: sectionAfterHeading($, "Description"),
+    note: sectionAfterHeading($, "Note"),
+    documents,
+    sections,
+  };
+}
+
+/** Load full PPRA detail into DB so users can review inside the portal */
+export async function ensureTenderDetails(tenderId: string, force = false) {
+  await connectDB();
+  const tender = await Tender.findById(tenderId).lean();
+  if (!tender) return null;
+
+  if (!force && tender.detailJson && tender.detailsFetchedAt) {
+    const age = Date.now() - new Date(tender.detailsFetchedAt).getTime();
+    if (age < 1000 * 60 * 60 * 6) {
+      return tender;
+    }
+  }
+
+  const detail = await fetchTenderDetails(tender.sourceUrl || tender.tenderNo);
+  const fields = detail.fields;
+
+  return Tender.findByIdAndUpdate(
+    tenderId,
+    {
+      detailJson: JSON.stringify(detail),
+      detailHtmlText: [
+        detail.description,
+        detail.note,
+        ...Object.entries(fields).map(([k, v]) => `${k}: ${v}`),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      documentsJson: JSON.stringify(detail.documents),
+      financialInfo: JSON.stringify(
+        Object.fromEntries(
+          Object.entries(fields).filter(([k]) =>
+            /bid|security|fee|earnest|validity|financial|cost|price/i.test(k),
+          ),
+        ),
+      ),
+      importantDates: JSON.stringify(
+        Object.fromEntries(
+          Object.entries(fields).filter(([k]) =>
+            /date|time|closing|opening|advertisement/i.test(k),
+          ),
+        ),
+      ),
+      notesPublic: detail.note,
+      description: detail.description || tender.description,
+      organization: fields["Organization Name"] || tender.organization,
+      department: fields["Office Name"] || tender.department,
+      city: fields["City"] || tender.city,
+      tenderType: fields["Tender Type"] || tender.tenderType,
+      category: fields["Procurement Category"] || tender.category,
+      sector: fields["Sector"] || tender.sector,
+      advertisedAt: fields["Advertisement Date"] || tender.advertisedAt,
+      closingAt:
+        [fields["Closing Date & Time"], fields["Closing Date"]]
+          .filter(Boolean)
+          .join(" ") || tender.closingAt,
+      detailsFetchedAt: new Date(),
+    },
+    { new: true },
+  ).lean();
 }

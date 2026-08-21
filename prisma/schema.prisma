@@ -14,12 +14,17 @@ model User {
   passwordHash String
   role         String   @default("BID_TEAM")
   department   String?
+  jobTitle     String?
+  phone        String?
+  managerId    String?
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  assignments TenderAssignment[]
-  notes       TenderNote[]
+  manager      User?   @relation("UserHierarchy", fields: [managerId], references: [id])
+  reports      User[]  @relation("UserHierarchy")
+  assignments  TenderAssignment[]
+  notes        TenderNote[]
 }
 
 model Tender {
@@ -43,9 +48,19 @@ model Tender {
   matchedKeyword String?
   relevanceScore Int      @default(0)
   pipelineStatus String   @default("NEW")
-  syncedAt       DateTime @default(now())
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+
+  /// Full detail payload scraped from PPRA tender page (JSON)
+  detailJson     String?
+  detailHtmlText String?
+  documentsJson  String?
+  financialInfo  String?
+  importantDates String?
+  notesPublic    String?
+  detailsFetchedAt DateTime?
+
+  syncedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   assignments TenderAssignment[]
   notes       TenderNote[]

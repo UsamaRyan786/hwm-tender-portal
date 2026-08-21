@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 const demos = [
   { role: "Admin", email: "admin@hygienicwastemanagement.com", password: "admin123" },
@@ -22,10 +23,12 @@ const demos = [
 
 export function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState(demos[0].email);
-  const [password, setPassword] = useState(demos[0].password);
+  const searchParams = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const passwordChanged = searchParams.get("passwordChanged") === "1";
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,6 +44,7 @@ export function LoginForm() {
       setError("Invalid email or password");
       return;
     }
+    // Middleware sends users with temporary passwords to /change-password
     router.push("/dashboard");
     router.refresh();
   }
@@ -67,10 +71,27 @@ export function LoginForm() {
           required
         />
       </label>
+      {passwordChanged ? (
+        <p className="rounded-lg bg-mint px-3 py-2 text-sm text-brand-dark">
+          Password updated. Sign in with your new permanent password.
+        </p>
+      ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <button type="submit" className="hwm-btn hwm-btn-primary w-full" disabled={loading}>
         {loading ? "Signing in…" : "Enter portal"}
       </button>
+
+      <p className="text-center text-sm text-slate-600">
+        <Link href="/forgot-password" className="font-semibold text-brand">
+          Forgot password?
+        </Link>
+      </p>
+      <p className="text-center text-sm text-slate-600">
+        Need an admin account?{" "}
+        <Link href="/signup" className="font-semibold text-brand">
+          Admin signup
+        </Link>
+      </p>
 
       <div className="rounded-xl border border-line bg-mint/60 p-3">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-dark">

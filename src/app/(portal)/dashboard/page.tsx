@@ -1,47 +1,61 @@
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { connectDB } from "@/lib/db";
+import { Tender, SyncLog } from "@/models";
 import { Topbar } from "@/components/Topbar";
 import { StatCards } from "@/components/StatCards";
 import { SyncButton } from "@/components/SyncButton";
 import { canSyncTenders, ROLE_LABELS, type Role } from "@/lib/roles";
+import { COMPANY_FLOW_STAGES } from "@/lib/business-flow";
 import Link from "next/link";
 
 export default async function DashboardPage() {
   const session = await auth();
   const role = session!.user.role as Role;
+  await connectDB();
 
   const [total, interested, bidding, submitted, recent, lastSync] =
     await Promise.all([
-      prisma.tender.count(),
-      prisma.tender.count({
-        where: { pipelineStatus: { in: ["INTERESTED", "REVIEWING"] } },
+      Tender.countDocuments(),
+      Tender.countDocuments({
+        pipelineStatus: { $in: ["INTERESTED", "REVIEWING"] },
       }),
-      prisma.tender.count({ where: { pipelineStatus: "BIDDING" } }),
-      prisma.tender.count({ where: { pipelineStatus: "SUBMITTED" } }),
-      prisma.tender.findMany({
-        orderBy: [{ relevanceScore: "desc" }, { syncedAt: "desc" }],
-        take: 8,
-      }),
-      prisma.syncLog.findFirst({ orderBy: { startedAt: "desc" } }),
+      Tender.countDocuments({ pipelineStatus: "BIDDING" }),
+      Tender.countDocuments({ pipelineStatus: "SUBMITTED" }),
+      Tender.find()
+        .sort({ relevanceScore: -1, syncedAt: -1 })
+        .limit(8)
+        .lean(),
+      SyncLog.findOne().sort({ startedAt: -1 }).lean(),
     ]);
 
   const roleHint =
     role === "MARKETING"
-      ? "Focus on high-relevance opportunities and outreach notes."
+      ? "Stage 1–2: Discover PPRA waste opportunities and qualify hot leads."
       : role === "FINANCE"
-        ? "Review tenders needing bid security, fees, or cost checks."
+        ? "Stage 4: Control bid fees/securities, employee salaries, payroll and expenses."
         : role === "OPERATIONS"
-          ? "Track cleaning/waste jobs that may become delivery work."
+          ? "Stage 5: Convert won tenders into delivery projects and field work."
           : role === "BID_TEAM"
-            ? "Prepare proposals for INTERESTED and BIDDING tenders."
-            : "Oversee sync, users, and company-wide tender pipeline.";
+            ? "Stage 3: Prepare and submit bids for assigned opportunities."
+            : "Oversee the full company loop: Discover → Qualify → Bid → Fund → Deliver → Close.";
 
   return (
     <div>
-      <Topbar
-        title={`${ROLE_LABELS[role]} dashboard`}
-        subtitle={roleHint}
-      />
+      <Topbar title={`${ROLE_LABELS[role]} dashboard`} subtitle={roleHint} />
+
+      <section className="hwm-card mb-5 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Ideal company operating loop
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+          {COMPANY_FLOW_STAGES.map((stage) => (
+            <div key={stage.id} className="rounded-lg bg-mint px-3 py-2">
+              <p className="text-xs font-semibold text-brand-dark">{stage.label}</p>
+              <p className="text-[11px] text-slate-600">{stage.owner}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="hwm-card px-4 py-3 text-sm text-slate-600">
@@ -95,10 +109,10 @@ export default async function DashboardPage() {
                 </tr>
               ) : (
                 recent.map((t) => (
-                  <tr key={t.id}>
+                  <tr key={String(t._id)}>
                     <td>
                       <Link
-                        href={`/tenders/${t.id}`}
+                        href={`/tenders/${String(t._id)}`}
                         className="font-semibold text-brand-dark hover:underline"
                       >
                         {t.tenderNo}

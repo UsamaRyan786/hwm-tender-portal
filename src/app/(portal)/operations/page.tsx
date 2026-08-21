@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { connectDB } from "@/lib/db";
+import { Tender } from "@/models/Tender";
 import { Topbar } from "@/components/Topbar";
 import { StatCards } from "@/components/StatCards";
 
@@ -11,34 +12,27 @@ export default async function OperationsPage() {
     redirect("/dashboard");
   }
 
-  const tenders = await prisma.tender.findMany({
-    where: {
-      OR: [
-        { pipelineStatus: { in: ["WON", "BIDDING", "SUBMITTED"] } },
-        {
-          matchedKeyword: {
-            contains: "cleaning",
-          },
-        },
-      ],
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 40,
-  });
+  await connectDB();
+  const tenders = await Tender.find({
+    $or: [
+      { pipelineStatus: { $in: ["WON", "BIDDING", "SUBMITTED"] } },
+      { matchedKeyword: { $regex: "cleaning", $options: "i" } },
+    ],
+  })
+    .sort({ updatedAt: -1 })
+    .limit(40)
+    .lean();
 
   return (
     <div>
       <Topbar
-        title="Operations portal"
-        subtitle="Service delivery view for cleaning, waste collection, and awarded work."
+        title="Operations — Delivery desk"
+        subtitle="Stage 5: Track won/awarded waste & cleaning work and convert into delivery projects."
       />
 
       <StatCards
         stats={[
-          {
-            label: "Ops-relevant tenders",
-            value: tenders.length,
-          },
+          { label: "Ops-relevant tenders", value: tenders.length },
           {
             label: "Won",
             value: tenders.filter((t) => t.pipelineStatus === "WON").length,
@@ -46,7 +40,7 @@ export default async function OperationsPage() {
           {
             label: "In delivery pipeline",
             value: tenders.filter((t) =>
-              ["BIDDING", "SUBMITTED", "WON"].includes(t.pipelineStatus),
+              ["BIDDING", "SUBMITTED", "WON"].includes(t.pipelineStatus || ""),
             ).length,
           },
           {
@@ -70,10 +64,10 @@ export default async function OperationsPage() {
             </thead>
             <tbody>
               {tenders.map((t) => (
-                <tr key={t.id}>
+                <tr key={String(t._id)}>
                   <td>
                     <Link
-                      href={`/tenders/${t.id}`}
+                      href={`/tenders/${String(t._id)}`}
                       className="font-semibold text-brand"
                     >
                       {t.tenderNo}

@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { connectDB } from "@/lib/db";
+import { Tender } from "@/models/Tender";
 import { Topbar } from "@/components/Topbar";
 import { StatCards } from "@/components/StatCards";
 import { SyncButton } from "@/components/SyncButton";
@@ -12,21 +13,25 @@ export default async function MarketingPage() {
     redirect("/dashboard");
   }
 
-  const [hot, newOnes, notes] = await Promise.all([
-    prisma.tender.findMany({
-      where: { relevanceScore: { gte: 40 } },
-      orderBy: { relevanceScore: "desc" },
-      take: 12,
-    }),
-    prisma.tender.count({ where: { pipelineStatus: "NEW" } }),
-    prisma.tenderNote.count(),
+  await connectDB();
+  const [hot, newOnes, noteAgg] = await Promise.all([
+    Tender.find({ relevanceScore: { $gte: 40 } })
+      .sort({ relevanceScore: -1 })
+      .limit(12)
+      .lean(),
+    Tender.countDocuments({ pipelineStatus: "NEW" }),
+    Tender.aggregate([
+      { $project: { count: { $size: { $ifNull: ["$notes", []] } } } },
+      { $group: { _id: null, total: { $sum: "$count" } } },
+    ]),
   ]);
+  const notes = noteAgg[0]?.total || 0;
 
   return (
     <div>
       <Topbar
-        title="Marketing hub"
-        subtitle="Discover waste, cleaning, and recycling tenders for outreach and lead qualification."
+        title="Marketing — Discover & Qualify"
+        subtitle="Stage 1–2: Sync waste/cleaning tenders from PPRA, score relevance, and qualify opportunities for Bid Team."
       />
 
       <div className="mb-5 flex justify-end">
@@ -63,7 +68,7 @@ export default async function MarketingPage() {
             </thead>
             <tbody>
               {hot.map((t) => (
-                <tr key={t.id}>
+                <tr key={String(t._id)}>
                   <td>
                     <p className="font-semibold text-navy">{t.tenderNo}</p>
                     <p className="max-w-md text-sm text-slate-600">{t.title}</p>
@@ -79,7 +84,7 @@ export default async function MarketingPage() {
                   </td>
                   <td>
                     <Link
-                      href={`/tenders/${t.id}`}
+                      href={`/tenders/${String(t._id)}`}
                       className="text-sm font-semibold text-brand"
                     >
                       Qualify

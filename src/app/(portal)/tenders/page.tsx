@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import { connectDB } from "@/lib/db";
+import { Tender } from "@/models/Tender";
 import { auth } from "@/lib/auth";
 import { Topbar } from "@/components/Topbar";
 import { SyncButton } from "@/components/SyncButton";
@@ -16,26 +17,24 @@ export default async function TendersPage({
   const status = params.status?.trim();
   const keyword = params.keyword?.trim();
 
-  const tenders = await prisma.tender.findMany({
-    where: {
-      AND: [
-        q
-          ? {
-              OR: [
-                { title: { contains: q } },
-                { tenderNo: { contains: q } },
-                { organization: { contains: q } },
-                { description: { contains: q } },
-                { city: { contains: q } },
-              ],
-            }
-          : {},
-        status ? { pipelineStatus: status } : {},
-        keyword ? { matchedKeyword: { contains: keyword } } : {},
-      ],
-    },
-    orderBy: [{ relevanceScore: "desc" }, { syncedAt: "desc" }],
-  });
+  await connectDB();
+
+  const filter: Record<string, unknown> = {};
+  if (status) filter.pipelineStatus = status;
+  if (keyword) filter.matchedKeyword = { $regex: keyword, $options: "i" };
+  if (q) {
+    filter.$or = [
+      { title: { $regex: q, $options: "i" } },
+      { tenderNo: { $regex: q, $options: "i" } },
+      { organization: { $regex: q, $options: "i" } },
+      { description: { $regex: q, $options: "i" } },
+      { city: { $regex: q, $options: "i" } },
+    ];
+  }
+
+  const tenders = await Tender.find(filter)
+    .sort({ relevanceScore: -1, syncedAt: -1 })
+    .lean();
 
   return (
     <div>
@@ -109,10 +108,10 @@ export default async function TendersPage({
             </thead>
             <tbody>
               {tenders.map((t) => (
-                <tr key={t.id}>
+                <tr key={String(t._id)}>
                   <td>
                     <Link
-                      href={`/tenders/${t.id}`}
+                      href={`/tenders/${String(t._id)}`}
                       className="font-semibold text-brand hover:underline"
                     >
                       {t.tenderNo}

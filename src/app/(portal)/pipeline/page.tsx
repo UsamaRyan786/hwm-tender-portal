@@ -1,39 +1,35 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { connectDB } from "@/lib/db";
+import { Tender } from "@/models/Tender";
 import { Topbar } from "@/components/Topbar";
 import { PIPELINE_STATUSES } from "@/lib/roles";
 
 export default async function PipelinePage() {
   const session = await auth();
   const role = session!.user.role;
+  await connectDB();
 
-  const tenders = await prisma.tender.findMany({
-    where:
-      role === "ADMIN" || role === "MARKETING"
-        ? { pipelineStatus: { not: "SKIPPED" } }
-        : {
-            OR: [
-              { assignments: { some: { userId: session!.user.id } } },
-              {
-                pipelineStatus: {
-                  in:
-                    role === "FINANCE"
-                      ? ["INTERESTED", "BIDDING", "SUBMITTED"]
-                      : role === "OPERATIONS"
-                        ? ["WON", "BIDDING", "SUBMITTED"]
-                        : ["REVIEWING", "INTERESTED", "BIDDING", "SUBMITTED"],
-                },
+  const filter =
+    role === "ADMIN" || role === "MARKETING"
+      ? { pipelineStatus: { $ne: "SKIPPED" } }
+      : {
+          $or: [
+            { "assignments.userId": session!.user.id },
+            {
+              pipelineStatus: {
+                $in:
+                  role === "FINANCE"
+                    ? ["INTERESTED", "BIDDING", "SUBMITTED"]
+                    : role === "OPERATIONS"
+                      ? ["WON", "BIDDING", "SUBMITTED"]
+                      : ["REVIEWING", "INTERESTED", "BIDDING", "SUBMITTED"],
               },
-            ],
-          },
-    include: {
-      assignments: {
-        include: { user: { select: { name: true, role: true } } },
-      },
-    },
-    orderBy: { updatedAt: "desc" },
-  });
+            },
+          ],
+        };
+
+  const tenders = await Tender.find(filter).sort({ updatedAt: -1 }).lean();
 
   return (
     <div>
@@ -60,11 +56,13 @@ export default async function PipelinePage() {
                   ) : (
                     items.slice(0, 6).map((t) => (
                       <Link
-                        key={t.id}
-                        href={`/tenders/${t.id}`}
+                        key={String(t._id)}
+                        href={`/tenders/${String(t._id)}`}
                         className="block rounded-xl border border-line bg-white px-3 py-2 hover:border-brand"
                       >
-                        <p className="text-xs font-semibold text-brand">{t.tenderNo}</p>
+                        <p className="text-xs font-semibold text-brand">
+                          {t.tenderNo}
+                        </p>
                         <p className="line-clamp-2 text-sm text-navy">{t.title}</p>
                       </Link>
                     ))

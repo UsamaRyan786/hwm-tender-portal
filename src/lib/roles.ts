@@ -44,3 +44,7 @@ export function canAssignTenders(role?: string | null) {
 export function canUpdatePipeline(role?: string | null) {
   return Boolean(role && ROLES.includes(role as Role));
 }
+
+export function canManageFinance(role?: string | null) {
+  return role === "ADMIN" || role === "FINANCE";
+}

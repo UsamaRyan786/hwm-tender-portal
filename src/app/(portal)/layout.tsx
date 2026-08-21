@@ -14,7 +14,9 @@ export default async function PortalLayout({
   return (
     <div className="flex min-h-screen">
       <Sidebar role={session.user.role as Role} name={session.user.name} />
-      <main className="flex-1 overflow-auto px-5 py-6 sm:px-8">{children}</main>
+      <main className="min-h-screen flex-1 overflow-x-hidden px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+      </main>
     </div>
   );
 }

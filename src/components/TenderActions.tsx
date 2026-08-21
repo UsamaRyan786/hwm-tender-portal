@@ -40,7 +40,8 @@ export function TenderActions({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Update failed");
       setNote("");
-      setMsg("Saved");
+      setAssignUserId("");
+      setMsg("Changes saved");
       router.refresh();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Update failed");
@@ -51,9 +52,11 @@ export function TenderActions({
 
   return (
     <div className="hwm-card space-y-3 p-5">
-      <h3 className="font-display text-xl text-navy">Update & assign</h3>
+      <h3 className="text-base font-semibold text-navy">Update & assign</h3>
       <label className="block text-sm">
-        <span className="mb-1 block text-slate-600">Pipeline status</span>
+        <span className="mb-1 block text-xs font-medium text-slate-500">
+          Pipeline status
+        </span>
         <select
           className="input"
           value={status}
@@ -68,7 +71,9 @@ export function TenderActions({
       </label>
       {canAssign ? (
         <label className="block text-sm">
-          <span className="mb-1 block text-slate-600">Assign to teammate</span>
+          <span className="mb-1 block text-xs font-medium text-slate-500">
+            Assign to teammate
+          </span>
           <select
             className="input"
             value={assignUserId}
@@ -84,9 +89,11 @@ export function TenderActions({
         </label>
       ) : null}
       <label className="block text-sm">
-        <span className="mb-1 block text-slate-600">Add note</span>
+        <span className="mb-1 block text-xs font-medium text-slate-500">
+          Add note
+        </span>
         <textarea
-          className="input min-h-24"
+          className="input min-h-[88px] resize-y"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Internal comment for your team…"
@@ -94,7 +101,7 @@ export function TenderActions({
       </label>
       <button
         type="button"
-        className="hwm-btn hwm-btn-primary"
+        className="hwm-btn hwm-btn-primary w-full"
         onClick={save}
         disabled={saving}
       >

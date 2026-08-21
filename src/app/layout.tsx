@@ -16,9 +16,22 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "HWM Tender Portal | Hygienic Waste Management",
+  title: {
+    default: "Hygienic Waste Management | Tender Portal",
+    template: "%s | Hygienic Waste Management",
+  },
   description:
     "Role-based tender intelligence portal for Hygienic Waste Management — synced from PPRA EPMS.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "192x192", type: "image/png" }],
+    shortcut: "/favicon.ico",
+  },
+  applicationName: "Hygienic Waste Management",
 };
 
 export default function RootLayout({

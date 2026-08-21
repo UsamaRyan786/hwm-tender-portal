@@ -2,7 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { prisma } from "./prisma";
+import { authConfig } from "./auth.config";
 import type { Role } from "./roles";
 
 const credentialsSchema = z.object({
@@ -11,10 +11,7 @@ const credentialsSchema = z.object({
 });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
-  pages: {
-    signIn: "/login",
-  },
+  ...authConfig,
   providers: [
     Credentials({
       name: "Credentials",
@@ -26,10 +23,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credentialsSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: parsed.data.email.toLowerCase() },
-        });
-        if (!user || !user.active) return null;
+        const { connectDB } = await import("./db");
+        const { User } = await import("@/models/User");
+
+        await connectDB();
+        const user = await User.findOne({
+          email: parsed.data.email.toLowerCase(),
+          active: true,
+        }).lean();
+        if (!user) return null;
 
         const valid = await bcrypt.compare(
           parsed.data.password,
@@ -38,31 +40,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!valid) return null;
 
         return {
-          id: user.id,
+          id: String(user._id),
           name: user.name,
           email: user.email,
           role: user.role as Role,
           department: user.department,
+          mustChangePassword: Boolean(user.mustChangePassword),
         };
       },
     }),
   ],
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id!;
-        token.role = user.role;
-        token.department = user.department;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        session.user.id = String(token.id ?? "");
-        session.user.role = token.role as Role;
-        session.user.department = (token.department as string | null) ?? null;
-      }
-      return session;
-    },
-  },
 });
